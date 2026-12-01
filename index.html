@@ -1914,6 +1914,7 @@
     }
 
     .hidden { display: none !important; }
+    #adminView [inert] { opacity: .62; pointer-events: none; }
 
     @media (max-width: 500px) {
       .shell {
@@ -2098,7 +2099,7 @@
       <p class="eyebrow">CARD SETUP</p>
       <h1 id="adminHeading">スタンプカードを作る</h1>
       <p id="adminLead" class="admin-lead">曲名・期間・再生先を設定して、参加者に配る専用URLを作成します。発売日のない通常期用カードも作れます。</p>
-      <p class="build-version">更新版 2026.11.12｜曲の個人上書き対応</p>
+      <p class="build-version">更新版 2026.12.01｜設定保持・共同編集保護</p>
       <p id="adminSyncStatus" class="admin-sync-status" role="status" aria-live="polite"></p>
 
       <section id="workspaceSharePanel" class="workspace-share-panel hidden" aria-label="共同管理ページの共有">
@@ -2361,6 +2362,26 @@
         postcard: ['⛄️', '🎵', '💿', '⭐️', '☕️', ...HEART_STAMPS],
         lastspurt: ['🔥', '📣', '🚩', '💪', '🎧', '❤️‍🔥', '⛄️', '🎵', '💿', '⭐️', '🎈', '🕺', ...HEART_STAMPS]
       };
+      const TEMPLATE_ALIASES = { h: 'hotel', c: 'classic', j: 'journey', p: 'postcard', l: 'lastspurt' };
+      const TEMPLATE_IDS = new Set([...document.getElementById('adminTemplate').options].map(option => option.value));
+      function templateId(value) {
+        const raw = String(value || 'hotel');
+        const name = Object.prototype.hasOwnProperty.call(TEMPLATE_ALIASES, raw) ? TEMPLATE_ALIASES[raw] : raw;
+        return /^[a-zA-Z0-9_-]{1,64}$/.test(name) ? name : 'hotel';
+      }
+      function setAdminTemplate(value) {
+        const select = document.getElementById('adminTemplate');
+        select.querySelectorAll('[data-unknown-template]').forEach(option => option.remove());
+        const name = templateId(value);
+        if (!TEMPLATE_IDS.has(name)) {
+          const option = document.createElement('option');
+          option.value = name;
+          option.textContent = `${name}（この版では未対応・設定保持）`;
+          option.dataset.unknownTemplate = '1';
+          select.appendChild(option);
+        }
+        select.value = name;
+      }
       const STAMP_NAMES = {
         '⛄️': '雪だるま', '🎵': '音符', '💿': 'CD', '⭐️': '星', '🍎': 'りんご', '🥖': 'パン',
         '🔑': 'ホテルキー', '🛎️': 'ベル', '🧳': 'トランク', '☕️': 'カップ', '🪥': '歯ブラシ',
@@ -2384,6 +2405,36 @@
       const incomingTestShareApiUrl = params.get('shareApi') || '';
       let simulatedToday = /^\d{4}-\d{2}-\d{2}$/.test(incomingTestDay) ? incomingTestDay : '';
       let currentConfig = null;
+      let formBaseConfig = {};
+      let adminOperationBusy = false;
+      let adminSyncBlocked = false;
+      const RUNTIME_FIELDS = new Set(['id','cardId','sharedCardId','editKey','sharedEditKey','workspaceEditKey','edit_key_hash','apiUrl','sharedRevision','sharedDraftRevision','expectedRevision','expectedDraftRevision','revision','draftRevision','published','isDraft','canEdit','userSongOverride','stampSets']);
+      function publicConfigData(config) {
+        return Object.fromEntries(Object.entries(config || {}).filter(([key]) => !RUNTIME_FIELDS.has(key) && !['__proto__','constructor','prototype'].includes(key)));
+      }
+      function setAdminLock() {
+        const locked = adminOperationBusy || adminSyncBlocked;
+        for (const selector of ['#adminView .form-grid','#workspacePanel','#adminView .admin-actions','#workspaceSharePanel','#modeLink']) {
+          const node = document.querySelector(selector);
+          if (node) node.inert = locked;
+        }
+      }
+      async function runAdminOperation(callback) {
+        if (adminOperationBusy || adminSyncBlocked) return;
+        adminOperationBusy = true;
+        setAdminLock();
+        try { return await callback(); }
+        finally { adminOperationBusy = false; setAdminLock(); }
+      }
+      function isGasMessage(event) {
+        try {
+          const url = new URL(event.origin);
+          return url.protocol === 'https:' && (url.hostname === 'script.google.com' || url.hostname === 'script.googleusercontent.com' || url.hostname.endsWith('-script.googleusercontent.com') || url.hostname.endsWith('.script.googleusercontent.com'));
+        } catch (_) { return false; }
+      }
+      function escapeMarkup(value) {
+        return String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+      }
       let adminSelectedStamps = [];
       let shareBlob = null;
       let html2canvasLoadPromise = null;
@@ -2549,14 +2600,14 @@
       }
 
       function participantCardCacheName(apiUrl, cardId) {
-        return `daily_stamp_participant_card_cache_v1_${hashText(`${apiUrl || ''}|${cardId || ''}`)}`;
+        return `daily_stamp_participant_card_cache_v2_${hashText(`${apiUrl || ''}|${cardId || ''}`)}`;
       }
 
       function loadParticipantCardCache(apiUrl, cardId) {
         if (!apiUrl || !cardId) return null;
         try {
           const cached = JSON.parse(localStorage.getItem(participantCardCacheName(apiUrl, cardId)) || 'null');
-          if (!cached || !cached.config || cached.cardId !== cardId || cached.apiUrl !== apiUrl) return null;
+          if (!cached || !cached.config || !cached.published || cached.isDraft || cached.cardId !== cardId || cached.apiUrl !== apiUrl) return null;
           return cached;
         } catch (_) {
           return null;
@@ -2564,7 +2615,7 @@
       }
 
       function saveParticipantCardCache(apiUrl, cardId, result) {
-        if (!apiUrl || !cardId || !result || !result.config) return;
+        if (!apiUrl || !cardId || !result || !result.config || result.canEdit || result.isDraft || !result.published) return;
         try {
           localStorage.setItem(participantCardCacheName(apiUrl, cardId), JSON.stringify({
             apiUrl,
@@ -2680,6 +2731,7 @@
 
       function sharedConfigPayload(config) {
         return {
+          ...publicConfigData(config),
           title: config.title,
           song: config.song || config.title,
           allowSongOverride: config.allowSongOverride === true,
@@ -2687,8 +2739,8 @@
           release: hasRelease(config) ? config.release : '',
           releaseEnabled: hasRelease(config),
           end: config.end,
-          billboardDeadline: config.template === 'lastspurt' ? (config.billboardDeadline || '') : '',
-          oriconDeadline: config.template === 'lastspurt' ? (config.oriconDeadline || '') : '',
+          billboardDeadline: config.billboardDeadline || '',
+          oriconDeadline: config.oriconDeadline || '',
           stamp: config.stamp,
           stamps: [...config.stamps],
           color: config.color || '#4ea8de',
@@ -2743,7 +2795,7 @@
           };
           const receive = (event) => {
             const message = event.data;
-            if (!message || message.type !== 'daily-stamp-shared-card' || message.requestId !== requestId) return;
+            if (!isGasMessage(event) || !message || message.type !== 'daily-stamp-shared-card' || message.requestId !== requestId) return;
             finish(message.result);
           };
           window.addEventListener('message', receive);
@@ -2855,7 +2907,7 @@
           };
           const receive = (event) => {
             const message = event.data;
-            if (!message || message.type !== 'daily-stamp-shared-card' || message.requestId !== requestId) return;
+            if (!isGasMessage(event) || !message || message.type !== 'daily-stamp-shared-card' || message.requestId !== requestId) return;
             cleanup();
             if (!message.result || !message.result.ok) {
               reject(new Error(message.result && message.result.error ? message.result.error : '保存できませんでした。'));
@@ -2954,6 +3006,7 @@
             action: 'saveDraft',
             id: cardId,
             editKey,
+            expectedRevision,
             expectedDraftRevision,
             config: storedConfig
           });
@@ -3119,7 +3172,7 @@
       }
 
       function stampsForTemplate(template, defaultStamp = '⛄️') {
-        const set = [...(TEMPLATE_STAMPS[template] || TEMPLATE_STAMPS.hotel)];
+        const set = [...(Object.prototype.hasOwnProperty.call(TEMPLATE_STAMPS, template) ? TEMPLATE_STAMPS[template] : TEMPLATE_STAMPS.hotel)];
         const normalizedDefault = defaultStamp === '🩵' ? '💙' : defaultStamp;
         if (set.includes(normalizedDefault)) return set;
         return set;
@@ -3203,8 +3256,7 @@
         const billboardDeadline = /^\d{4}-\d{2}-\d{2}$/.test(billboardDeadlineRaw) ? billboardDeadlineRaw : '';
         const oriconDeadline = /^\d{4}-\d{2}-\d{2}$/.test(oriconDeadlineRaw) ? oriconDeadlineRaw : '';
         const templateRaw = firstParam(source, 'v', 'template');
-        const templateAlias = { h: 'hotel', c: 'classic', j: 'journey', p: 'postcard', l: 'lastspurt' }[templateRaw] || templateRaw;
-        const template = ['classic', 'hotel', 'journey', 'postcard', 'lastspurt'].includes(templateAlias) ? templateAlias : 'hotel';
+        const template = templateId(templateRaw);
         const incomingStampRaw = firstParam(source, 'e', 'stamp') || '⛄️';
         const incomingStamp = incomingStampRaw === '🩵' ? '💙' : incomingStampRaw;
         const directStampSet = firstParam(source, 'g', 'stampSet');
@@ -3243,8 +3295,8 @@
         const release = releaseEnabled ? ($('adminRelease').value || (allowIncomplete ? start : '')) : '';
         const end = $('adminEnd').value || release || (allowIncomplete ? start : '');
         const template = $('adminTemplate').value;
-        const billboardDeadline = template === 'lastspurt' ? $('adminBillboardDeadline').value : '';
-        const oriconDeadline = template === 'lastspurt' ? $('adminOriconDeadline').value : '';
+        const billboardDeadline = $('adminBillboardDeadline').value;
+        const oriconDeadline = $('adminOriconDeadline').value;
         const rawLink = $('adminLink').value.trim();
         const link = safeUrl(rawLink);
         const rawApple = $('adminApple').value.trim();
@@ -3266,7 +3318,7 @@
         const stamp = availableStamps.includes($('adminStamp').value) ? $('adminStamp').value : availableStamps[0];
         const stamps = availableStamps;
         const stampSets = loadSavedStampSets();
-        const color = '#4ea8de';
+        const color = /^#[0-9a-f]{6}$/i.test(formBaseConfig.color || '') ? formBaseConfig.color : '#4ea8de';
         let error = '';
         const dateLabel = template === 'lastspurt' ? '締切日' : 'CD発売日';
         if (!title) error = 'カードタイトルを入力してください。';
@@ -3285,7 +3337,7 @@
           ? currentConfig.id
           : hashText(`${title}|${song}|${start}|${release}|${end}`);
         const stampSetName = $('adminSavedStampSet').value || editingStampSetOriginalName || 'AMENITY';
-        return { title, song, allowSongOverride, start, release, releaseEnabled, end, billboardDeadline, oriconDeadline, stamp, stamps, stampSets, stampSetName, color, link, apple, spotify, line, youtube, amazon, awa, shareTemplate, template, id, apiUrl };
+        return { ...formBaseConfig, title, song, allowSongOverride, start, release, releaseEnabled, end, billboardDeadline, oriconDeadline, stamp, stamps, stampSets, stampSetName, color, link, apple, spotify, line, youtube, amazon, awa, shareTemplate, template, id, apiUrl };
       }
 
       function configUrl(config, testMode = false) {
@@ -3315,7 +3367,7 @@
         url.searchParams.set('e', config.stamp);
         url.searchParams.set('x', encodeStampSet(config.stamps));
         url.searchParams.set('g', config.stamps.join(' '));
-        url.searchParams.set('v', { hotel: 'h', classic: 'c', journey: 'j', postcard: 'p', lastspurt: 'l' }[config.template] || 'h');
+        url.searchParams.set('v', Object.keys(TEMPLATE_ALIASES).find(key => TEMPLATE_ALIASES[key] === config.template) || templateId(config.template));
         url.searchParams.set('i', config.id);
         if (testMode) {
           url.searchParams.set('z', '1');
@@ -3642,6 +3694,7 @@
       }
 
       function initAdminDefaults() {
+        formBaseConfig = {};
         const today = isoLocal();
         $('adminStart').value = firstParam(params, 's', 'start') || today;
         $('adminReleaseEnabled').checked = firstParam(params, 're', 'releaseEnabled') !== '0';
@@ -3663,8 +3716,7 @@
         $('adminShareTemplate').value = firstParam(params, 'm', 'message') || loadSavedShareTemplate() || DEFAULT_SHARE_TEMPLATE;
         $('adminApiUrl').value = safeSharedApiUrl(incomingSharedApiUrl) || loadSavedSharedApiUrl();
         const templateRaw = firstParam(params, 'v', 'template');
-        const template = { h: 'hotel', c: 'classic', j: 'journey', p: 'postcard', l: 'lastspurt' }[templateRaw] || templateRaw;
-        $('adminTemplate').value = ['classic', 'hotel', 'journey', 'postcard', 'lastspurt'].includes(template) ? template : 'hotel';
+        setAdminTemplate(templateRaw);
         syncReleaseFields();
         const incomingStamp = firstParam(params, 'e', 'stamp') || '⛄️';
         const directStampSet = firstParam(params, 'g', 'stampSet');
@@ -3943,8 +3995,8 @@
         currentConfig = { ...config, color: participantColor };
         config = currentConfig;
         applyTheme(participantColor);
-        $('participantView').classList.remove('template-classic', 'template-hotel', 'template-journey', 'template-postcard', 'template-lastspurt');
-        $('participantView').classList.add(`template-${config.template}`);
+        for (const name of [...$('participantView').classList]) if (name.startsWith('template-')) $('participantView').classList.remove(name);
+        $('participantView').classList.add(`template-${TEMPLATE_IDS.has(config.template) ? config.template : 'hotel'}`);
         $('adminView').classList.add('hidden');
         $('participantView').classList.remove('hidden');
         setupTestPanel(config);
@@ -3970,6 +4022,8 @@
       }
 
       function fillForm(config) {
+        formBaseConfig = publicConfigData(config);
+        setAdminTemplate(config.template);
         $('adminTitle').value = config.title;
         $('adminSong').value = config.song || config.title;
         $('adminAllowSongOverride').checked = config.allowSongOverride === true;
@@ -3979,8 +4033,7 @@
         $('adminEnd').value = config.end || config.release;
         $('adminBillboardDeadline').value = config.billboardDeadline || '';
         $('adminOriconDeadline').value = config.oriconDeadline || '';
-        syncReleaseFields();
-        $('adminLink').value = config.link;
+        $('adminLink').value = config.link || '';
         $('adminApple').value = config.apple || '';
         $('adminSpotify').value = config.spotify || '';
         $('adminLine').value = config.line || '';
@@ -3988,7 +4041,6 @@
         $('adminAmazon').value = config.amazon || '';
         $('adminAwa').value = config.awa || '';
         $('adminShareTemplate').value = config.shareTemplate || DEFAULT_SHARE_TEMPLATE;
-        $('adminTemplate').value = config.template || 'hotel';
         syncReleaseFields();
         $('adminApiUrl').value = config.apiUrl || loadSavedSharedApiUrl();
         if (!workspaceEditKey) importSharedStampSets(config.stampSets);
@@ -4073,7 +4125,7 @@
           ['YouTube Music', listenConfig.youtube],
           ['Amazon Music', listenConfig.amazon],
           ['AWA', listenConfig.awa]
-        ].filter((item) => item[1]);
+        ].map(([label, href]) => [label, safeUrl(href)]).filter((item) => item[1]);
       }
 
       function listenReadyKey(config, day) {
@@ -4197,11 +4249,11 @@
         $('completion').classList.toggle('show', perfect || eventFinished);
         $('completion').innerHTML = config.template === 'lastspurt'
           ? (perfect
-              ? `GOAL！<br>毎日の積み重ね、おつかれさま ${config.stamp}🔥`
-              : eventFinished ? `FINISH！<br>${count ? `${count}日間の追い込み、` : ''}おつかれさま ${config.stamp}` : '')
+              ? `GOAL！<br>毎日の積み重ね、おつかれさま ${escapeMarkup(config.stamp)}🔥`
+              : eventFinished ? `FINISH！<br>${count ? `${count}日間の追い込み、` : ''}おつかれさま ${escapeMarkup(config.stamp)}` : '')
           : (perfect
-              ? `PERFECT！<br>期間中毎日ありがとう ${config.stamp}✨`
-              : eventFinished ? `FINISH！<br>${count ? `${count}日間の参加、` : ''}ありがとう ${config.stamp}` : '');
+              ? `PERFECT！<br>期間中毎日ありがとう ${escapeMarkup(config.stamp)}✨`
+              : eventFinished ? `FINISH！<br>${count ? `${count}日間の参加、` : ''}ありがとう ${escapeMarkup(config.stamp)}` : '');
 
         const canStampToday = days.includes(today);
         const todayStamped = validStamps.has(today);
@@ -4245,8 +4297,8 @@
             });
           }
           const dayAction = needsAction
-            ? `<span class="day-inline-action${listenReady ? ' stamp-ready' : ''}" data-stamp="${activeStamp}">${listenReady ? `${activeStamp} スタンプ` : '▶ 曲を聴く'}</span>${listenReady && getListenLinks(config).length ? '<button class="listen-reset" type="button">↩ まだ聴いていない</button>' : ''}`
-            : `<span class="day-stamp" aria-hidden="true">${dayStamp}</span>`;
+            ? `<span class="day-inline-action${listenReady ? ' stamp-ready' : ''}" data-stamp="${escapeMarkup(activeStamp)}">${listenReady ? `${escapeMarkup(activeStamp)} スタンプ` : '▶ 曲を聴く'}</span>${listenReady && getListenLinks(config).length ? '<button class="listen-reset" type="button">↩ まだ聴いていない</button>' : ''}`
+            : `<span class="day-stamp" aria-hidden="true">${escapeMarkup(dayStamp)}</span>`;
           element.innerHTML = `
             <span class="day-tag-slot">${isRelease ? `<span class="release-tag">${config.template === 'lastspurt' ? 'GOAL' : 'RELEASE'}</span>` : isToday ? '<span class="today-tag">TODAY</span>' : ''}</span>
             <span class="day-date">${date.getMonth() + 1}/${date.getDate()}</span>
@@ -5491,7 +5543,7 @@
           const testShareCardId = String(
             editingWorkspaceCardId
             || (currentConfig && currentConfig.sharedCardId)
-            || incomingSharedCardId
+            || (!workspaceEditKey ? incomingSharedCardId : '')
             || ''
           );
           if (apiUrl && workspaceEditKey) {
@@ -5523,6 +5575,7 @@
         try {
           const saved = await saveSharedConfig(config, apiUrl);
           currentConfig = saved;
+          formBaseConfig = publicConfigData(saved);
           upsertWorkspaceCard(saved);
           showGeneratedUrls(sharedCardUrl(saved.sharedCardId, saved.apiUrl));
           updateSharedAdminUi(saved);
@@ -5550,6 +5603,7 @@
         try {
           const saved = await saveSharedDraft(config, apiUrl);
           currentConfig = saved;
+          formBaseConfig = publicConfigData(saved);
           upsertWorkspaceCard(saved);
           $('urlBox').classList.remove('show');
           updateSharedAdminUi(saved);
@@ -5627,6 +5681,8 @@
         }
         let renderedAdminCache = false;
         if (requestedAdmin && sharedApi && workspaceEditKey) {
+          adminSyncBlocked = true;
+          setAdminLock();
           const cachedWorkspace = loadWorkspaceCache(sharedApi, workspaceEditKey);
           if (cachedWorkspace) {
             applyWorkspaceResult(cachedWorkspace);
@@ -5650,11 +5706,14 @@
               || workspaceCards[0];
             config = target ? workspaceItemConfig(target, sharedApi) : null;
             editingWorkspaceCardId = target ? target.id : '';
+            if (!target) initAdminDefaults();
+            adminSyncBlocked = false;
+            setAdminLock();
             setAdminSyncStatus('');
           } catch (error) {
             if (renderedAdminCache) {
               config = currentConfig;
-              setAdminSyncStatus('最新状態を確認できませんでした。前回表示した内容を開いています。通信状態を確認して再読み込みしてください。', true);
+              setAdminSyncStatus('最新状態を確認できませんでした。誤上書き防止のため編集を停止しています。通信状態を確認して再読み込みしてください。', true);
             } else {
               sharedLoadError = error && error.message ? error.message : '共同管理ページを読み込めませんでした。';
             }
@@ -5728,9 +5787,9 @@
         }
         if (isTestMode) requestAnimationFrame(() => window.scrollTo(0, 0));
 
-        $('generateButton').addEventListener('click', () => generate('participant'));
-        $('saveDraftButton').addEventListener('click', saveDraft);
-        $('testGenerateButton').addEventListener('click', () => generate('test'));
+        $('generateButton').addEventListener('click', () => runAdminOperation(() => generate('participant')));
+        $('saveDraftButton').addEventListener('click', () => runAdminOperation(saveDraft));
+        $('testGenerateButton').addEventListener('click', () => runAdminOperation(() => generate('test')));
         $('adminTemplate').addEventListener('change', () => {
           syncReleaseFields();
           renderAdminStampChoices($('adminTemplate').value, adminSelectedStamps, adminSelectedStamps[0]);
@@ -5751,7 +5810,7 @@
         $('adminApiUrl').addEventListener('input', () => updateSharedAdminUi(currentConfig));
         $('workspaceOpenButton').addEventListener('click', () => openWorkspaceCard());
         $('workspaceCardSelect').addEventListener('change', (event) => openWorkspaceCard(event.target.value));
-        $('workspaceDeleteButton').addEventListener('click', deleteWorkspaceCard);
+        $('workspaceDeleteButton').addEventListener('click', () => runAdminOperation(deleteWorkspaceCard));
         $('workspaceNewButton').addEventListener('click', startNewWorkspaceCard);
         $('workspaceCopyCardButton').addEventListener('click', copyWorkspaceCard);
         $('workspaceCopyAdminButton').addEventListener('click', copyCurrentAdminUrl);
@@ -5763,8 +5822,8 @@
           renderAdminStampSetPreview();
           syncAdminStampOptions($('adminTemplate').value, adminSelectedStamps[0] || '', adminSelectedStamps);
         });
-        $('saveStampSetButton').addEventListener('click', saveStampSet);
-        $('deleteStampSetButton').addEventListener('click', deleteStampSet);
+        $('saveStampSetButton').addEventListener('click', () => runAdminOperation(saveStampSet));
+        $('deleteStampSetButton').addEventListener('click', () => runAdminOperation(deleteStampSet));
         $('newStampSetButton').addEventListener('click', () => {
           $('adminSavedStampSet').value = '';
           $('adminStampSetName').value = '';
