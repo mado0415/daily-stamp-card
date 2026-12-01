@@ -1989,6 +1989,22 @@
     .template-christmas .christmas-star.capture-star::after {content:none !important;display:none !important;}
     .template-christmas .christmas-star.capture-star {background-color:transparent !important;filter:none !important;outline:none !important;}
 
+
+    /* Festive edition: actual raster-friendly ornament artwork. */
+    .card.template-christmas {border:3px double #c7a45f; box-shadow:0 14px 40px #254a3830;}
+    .template-christmas .hero {background:linear-gradient(135deg,#102f27,#285c45);border-bottom:4px double #d5b46c;}
+    .template-christmas .hero h1 {font-family:Georgia,"Yu Mincho",serif;}
+    .template-christmas .stamp-section {border-top:1px solid #c7a45f;border-bottom:1px solid #c7a45f;}
+    .template-christmas .section-head h2 {font-family:Georgia,serif;color:#795b31;letter-spacing:.06em;}
+    .template-christmas .christmas-row .day.stamped:not(.christmas-star) {background-color:var(--ornament-fill,var(--theme));color:var(--ornament-ink,var(--theme-text));background-size:100% 100%;background-repeat:no-repeat;}
+    .template-christmas .christmas-row .day.stamped .day-stamp {filter:none;opacity:1;}
+    .template-christmas .christmas-row .day.stamped:not(.christmas-star) .day-date {text-shadow:0 1px 1px #ffffff30;}
+    .template-christmas .christmas-row .day.future:not(.christmas-star) {background:#f4eddb;color:#68776a;}
+    .template-christmas .stage-decoration::before {color:#8a6130;}
+    .template-christmas .christmas-row .christmas-star.stamped::after {background:#ffe381;}
+    .template-christmas .christmas-tree {padding-bottom:58px !important;}
+    .christmas-confetti {background:none!important;width:22px;height:22px;font-size:20px;line-height:1;text-align:center;}
+
   </style>
 </head>
 <body>
@@ -2142,7 +2158,7 @@
       <p class="eyebrow">CARD SETUP</p>
       <h1 id="adminHeading">スタンプカードを作る</h1>
       <p id="adminLead" class="admin-lead">曲名・期間・再生先を設定して、参加者に配る専用URLを作成します。発売日のない通常期用カードも作れます。</p>
-      <p class="build-version">更新版 2026.12.01｜CHRISTMAS ADVENT 画像共有修正</p>
+      <p class="build-version">更新版 2026.12.01｜CHRISTMAS ADVENT｜華やかツリー</p>
       <p id="adminSyncStatus" class="admin-sync-status" role="status" aria-live="polite"></p>
 
       <section id="workspaceSharePanel" class="workspace-share-panel hidden" aria-label="共同管理ページの共有">
@@ -3742,6 +3758,7 @@
               item.classList.toggle('selected', selected);
               item.setAttribute('aria-pressed', selected ? 'true' : 'false');
             });
+            if (currentConfig.template === 'christmas') renderParticipant();
             toast('テーマカラーを変更しました');
           });
           list.appendChild(button);
@@ -4389,11 +4406,45 @@
         }
         return rows;
       }
+      function christmasOrnamentStyle(color,index) {
+        const type=index%5;
+        const fill=[color,color,'#fff1d0','#e5c785','#a73846'][type];
+        const ink=type===4?'#fff8e8':contrastText(fill);
+        const line=type===1?'#e9c975':color;
+        let pattern='';
+        if(type===0) pattern='<ellipse cx="27" cy="19" rx="13" ry="5" fill="white" opacity=".24"/>';
+        if(type===1) pattern='<path d="M-5 27 Q50 43 105 27 M-5 76 Q50 60 105 76" stroke="#e9c975" stroke-width="5" fill="none"/>';
+        if(type===2) pattern=`<circle cx="50" cy="50" r="44" fill="none" stroke="${line}" stroke-width="6"/>`;
+        if(type===3||type===4) pattern=`<circle cx="50" cy="50" r="43" fill="none" stroke="${line}" stroke-width="5" stroke-dasharray="3 6"/>`;
+        const canvas=document.createElement('canvas');canvas.width=200;canvas.height=200;
+        const ctx=canvas.getContext('2d');ctx.scale(2,2);ctx.beginPath();ctx.arc(50,50,49,0,Math.PI*2);ctx.clip();
+        ctx.fillStyle=fill;ctx.fillRect(0,0,100,100);
+        ctx.strokeStyle=line;ctx.lineWidth=5;
+        if(type===0){ctx.fillStyle='rgba(255,255,255,.22)';ctx.beginPath();ctx.ellipse(27,19,13,5,-.3,0,Math.PI*2);ctx.fill();}
+        if(type===1){ctx.beginPath();ctx.moveTo(-5,27);ctx.quadraticCurveTo(50,43,105,27);ctx.moveTo(-5,76);ctx.quadraticCurveTo(50,60,105,76);ctx.stroke();}
+        if(type>=2){if(type>=3)ctx.setLineDash([3,6]);ctx.beginPath();ctx.arc(50,50,43,0,Math.PI*2);ctx.stroke();}
+        return {fill,ink,image:canvas.toDataURL('image/png')};
+      }
+      function christmasTreeArtwork(color,count) {
+        const tiers=[[200,12,78,122],[200,66,115,198],[200,136,148,280],[200,213,178,366],[200,284,196,429]];
+        const branches=tiers.slice().reverse().map(([x,y,w,b],i)=>`<path d="M${x} ${y} Q${x+w*.35} ${y+45} ${x+w} ${b-18} Q${x+w*1.02} ${b+2} ${x+w*.75} ${b-2} Q${x+w*.6} ${b+13} ${x+w*.32} ${b+4} Q${x} ${b+20} ${x-w*.32} ${b+4} Q${x-w*.6} ${b+13} ${x-w*.75} ${b-2} Q${x-w*1.02} ${b+2} ${x-w} ${b-18} Q${x-w*.35} ${y+45} ${x} ${y}Z" fill="${['#123d31','#18503d','#22634a','#2c7355','#367d5c'][i]}" stroke="#194936" stroke-width="1.4"/>`).join('');
+        const bow=(x,y,scale)=>`<g transform="translate(${x} ${y}) scale(${scale})"><path d="M0 0 C-19 -19 -30 -13 -25 0 Q-23 12 0 3 Q23 12 25 0 C30 -13 19 -19 0 0 M-4 2 L-15 22 -5 17 0 8 5 17 15 22 4 2" fill="#a72d40" stroke="#772738" stroke-width="1"/><circle r="4" fill="#d65a58"/></g>`;
+        const gift=(x,y,w,h,fill)=>`<g transform="translate(${x} ${y})"><rect width="${w}" height="${h}" rx="3" fill="${fill}" stroke="#a9824a"/><path d="M${w/2} 0V${h} M0 ${h*.35}H${w}" stroke="#e9c878" stroke-width="5"/><path d="M${w/2} 0q-18 -15 -17 -5q0 7 17 5q18 -15 17 -5q0 7 -17 5" fill="none" stroke="#d9b466" stroke-width="3"/></g>`;
+        const lights=Array.from({length:38},(_,i)=>{const y=88+(i*47)%331, span=Math.min(179,y*.46), x=200+((i*79)%101/50-1)*span;const lit=i<8+Math.floor(count/3)*4;return `<circle cx="${x}" cy="${y}" r="${lit?4:2}" fill="${lit?'#f9d77a':'#94ae81'}" opacity="${lit?.22:.48}"/><circle cx="${x}" cy="${y}" r="${lit?2.1:1.1}" fill="${lit?'#fff2b2':'#c7cf9b'}"/>`;}).join('');
+        return `<svg class="christmas-tree-art" viewBox="0 0 400 500" preserveAspectRatio="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><ellipse cx="200" cy="478" rx="188" ry="15" fill="#fffdf5"/><rect x="182" y="405" width="36" height="69" rx="5" fill="#8e6143"/><path d="M190 421V471M208 432V471" stroke="#b78b61" stroke-width="3"/>${branches}<g fill="none" stroke="#dab76a" stroke-width="3" stroke-dasharray="2 6" stroke-linecap="round"><path d="M131 146Q200 186 269 146M91 244Q200 299 309 244M51 337Q200 402 349 337M22 410Q200 460 378 410"/></g>${lights}${bow(123,151,.62)}${bow(295,259,.72)}${bow(53,370,.75)}${bow(346,405,.65)}${gift(26,448,53,32,'#a83242')}${gift(83,456,44,25,color)}${gift(279,455,42,26,'#d0a95e')}${gift(327,443,52,36,'#a83242')}<g fill="#fff4cc" opacity=".9"><path d="M38 109l3 8 8 3-8 3-3 8-3-8-8-3 8-3z M359 170l3 8 8 3-8 3-3 8-3-8-8-3 8-3z M38 268l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/></g></svg>`;
+      }
       function arrangeChristmasTree(grid) {
         const cells = [...grid.children];
         if (!cells.length) return;
         grid.classList.add('christmas-tree');
-        grid.innerHTML = `<svg class="christmas-tree-art" viewBox="0 0 400 500" preserveAspectRatio="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="M180 410H220V478H180Z" fill="#926647"/><path d="M200 15L285 144H252L335 252H295L394 423Q200 472 6 423L105 252H65L148 144H115Z" fill="#194d3b"/><path d="M200 15L200 438Q100 454 6 423L105 252H65L148 144H115Z" fill="#28634b"/><g fill="none" stroke="#d6b86a" stroke-width="3" stroke-dasharray="2 7" stroke-linecap="round"><path d="M123 151Q200 194 277 151M80 260Q200 318 320 260M25 403Q200 455 375 403"/></g><g fill="#ad3944"><rect x="42" y="445" width="38" height="30" rx="3"/><rect x="322" y="446" width="44" height="28" rx="3"/></g><g fill="#e6c77c"><rect x="57" y="445" width="7" height="30"/><rect x="339" y="446" width="7" height="28"/></g></svg>`;
+        grid.innerHTML = christmasTreeArtwork(currentConfig.color, cells.filter(cell=>cell.classList.contains('stamped')).length);
+        cells.forEach((cell,index)=>{
+          if(index===cells.length-1 || !cell.classList.contains('stamped')) return;
+          const style=christmasOrnamentStyle(currentConfig.color,index);
+          cell.style.setProperty('--ornament-fill',style.fill);
+          cell.style.setProperty('--ornament-ink',style.ink);
+          cell.style.backgroundImage=`url("${style.image}")`;
+        });
         const star = cells.pop(); star.classList.add('christmas-star');
         const top = document.createElement('div'); top.className = 'christmas-row'; top.appendChild(star); grid.appendChild(top);
         const rows = []; let offset = 0;
@@ -4459,10 +4510,12 @@
 
       function launchConfetti() {
         if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-        const colors = COLORS;
+        const festive = currentConfig && currentConfig.template === 'christmas';
+        const colors = festive ? ['#d4af37','#fff4cc','#aa3443','#ffffff',currentConfig.color] : COLORS;
         for (let i = 0; i < 70; i += 1) {
           const piece = document.createElement('i');
-          piece.className = 'confetti-piece';
+          piece.className = 'confetti-piece' + (festive ? ' christmas-confetti' : '');
+          if (festive) {piece.textContent=['✦','❄','✧','▪'][i%4];piece.style.color=colors[i%colors.length];}
           piece.style.left = `${Math.random() * 100}vw`;
           piece.style.setProperty('--c', colors[i % colors.length]);
           piece.style.setProperty('--d', `${2.1 + Math.random() * 2.2}s`);
@@ -5158,7 +5211,7 @@
         return canvas;
       }
 
-      function buildChristmasCanvas(config) {
+      async function buildChristmasCanvas(config) {
         const days=dateRange(config.start,config.end), saved=loadStamps(config), icons=loadStampIcons(config);
         const rows=christmasRows(days.length), extra=Math.max(0,days.length-25), canvas=document.createElement('canvas');
         canvas.width=1080;canvas.height=470+Math.max(1,rows.length)*142+Math.ceil(extra/5)*142+180;
@@ -5168,9 +5221,11 @@
         c.font='bold 27px Georgia,serif';c.fillText('CHRISTMAS ADVENT',540,193);
         c.fillStyle='#264b3e';c.font='bold 32px sans-serif';c.fillText(`${days.filter(d=>saved.has(d)).length} / ${days.length} STAMPS`,540,300);
         const name=loadParticipantName(config);if(name){c.font='24px sans-serif';c.fillText(name,540,340);}
-        c.fillStyle='#926647';c.fillRect(490,base-70,100,110);
-        c.fillStyle='#194d3b';c.beginPath();c.moveTo(540,350);c.lineTo(1040,base);c.quadraticCurveTo(540,base+65,40,base);c.closePath();c.fill();
-        function ornament(day,x,y,star=false){const stamped=saved.has(day);c.save();c.translate(x,y);c.beginPath();if(star){for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,r=i%2?43:95;c.lineTo(Math.cos(a)*r,Math.sin(a)*r);}c.closePath();}else{c.arc(0,0,58,0,Math.PI*2);}c.fillStyle=star?(stamped?'#ffe381':'#fff3c8'):(stamped?config.color:'#fff5de');c.fill();c.strokeStyle='#d5b46c';c.lineWidth=5;c.stroke();c.fillStyle=stamped&&!star?contrastText(config.color):'#644d32';c.font='bold 23px sans-serif';c.fillText(formatDate(day,false),0,-13);if(stamped)drawTiltedStamp(c,icons[day]||config.stamp,0,32,43);c.restore();}
+        const art=christmasTreeArtwork(config.color,days.filter(d=>saved.has(d)).length).replace('viewBox=',`width="1000" height="${base-300+100}" viewBox=`);
+        const artPng=await rasterizeChristmasSvg(art,1000,base-300+100);
+        c.drawImage(await loadSnapshotImage(artPng),40,350,1000,base-300+100);
+        const ornamentImages=await Promise.all(days.map((day,i)=>saved.has(day)?loadSnapshotImage(christmasOrnamentStyle(config.color,i).image):Promise.resolve(null)));
+        function ornament(day,x,y,star=false){const stamped=saved.has(day);c.save();c.translate(x,y);c.beginPath();if(star){for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,r=i%2?43:95;c.lineTo(Math.cos(a)*r,Math.sin(a)*r);}c.closePath();}else{c.arc(0,0,58,0,Math.PI*2);}c.fillStyle=star?(stamped?'#ffe381':'#fff3c8'):(stamped?config.color:'#fff5de');c.fill();if(stamped&&!star&&ornamentImages[days.indexOf(day)]){c.save();c.clip();c.drawImage(ornamentImages[days.indexOf(day)],-58,-58,116,116);c.restore();}c.strokeStyle='#d5b46c';c.lineWidth=5;c.stroke();c.fillStyle=stamped&&!star?christmasOrnamentStyle(config.color,days.indexOf(day)).ink:'#644d32';c.font='bold 23px sans-serif';c.fillText(formatDate(day,false),0,-13);if(stamped)drawTiltedStamp(c,icons[day]||config.stamp,0,32,43);c.restore();}
         ornament(days[days.length-1],540,420,true);let offset=0;rows.forEach((n,i)=>{for(let j=0;j<n;j++)ornament(days[offset++],540+(j-(n-1)/2)*160,420+(rows.length-i)*142);});
         for(let i=0;i<extra;i++)ornament(days[offset+i],220+(i%5)*160,base+100+Math.floor(i/5)*142);
         c.fillStyle='#956c30';c.font='bold 30px Georgia,serif';c.fillText('Merry Christmas!',540,h-45);return canvas;
@@ -5458,7 +5513,14 @@
         $('confettiChoiceModal').setAttribute('aria-hidden', 'true');
       }
 
+      function christmasConfettiCanvas(canvas,config) {
+        const output=document.createElement('canvas');output.width=canvas.width;output.height=canvas.height;
+        const ctx=output.getContext('2d');ctx.drawImage(canvas,0,0);ctx.textAlign='center';
+        const palette=['#d4af37','#fff4cc','#a83242','#ffffff',config.color];
+        for(let i=0;i<65;i++){const x=output.width*(i%2?.87+Math.random()*.11:.02+Math.random()*.11),y=Math.random()*output.height;ctx.save();ctx.translate(x,y);ctx.rotate(Math.random()-.5);ctx.fillStyle=palette[i%5];ctx.font=`${14+Math.random()*22}px Georgia,serif`;ctx.fillText(['✦','❄','✧','▪'][i%4],0,0);ctx.restore();}return output;
+      }
       function addConfettiToCanvas(canvas, config) {
+        if(config.template==='christmas') return christmasConfettiCanvas(canvas,config);
         const output = document.createElement('canvas');
         output.width = canvas.width;
         output.height = canvas.height;
@@ -5512,6 +5574,7 @@
       }
 
       function addSpecialCelebrationToCanvas(canvas, config, kind) {
+        if(config.template==='christmas') return christmasConfettiCanvas(canvas,config);
         const output = document.createElement('canvas');
         output.width = canvas.width;
         output.height = canvas.height;
