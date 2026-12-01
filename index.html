@@ -1973,14 +1973,14 @@
     .template-christmas .christmas-row .day-inline-action {font-size:7px;min-height:15px;padding:2px 0;width:100%;margin:0;border-radius:8px;}
     .template-christmas .christmas-row .listen-reset {font-size:6px;margin:0;padding:0;}
     .template-christmas .christmas-row .day-state {height:auto;font-size:7px;}
-    .template-christmas .christmas-row .christmas-star {flex-basis:25%;width:25%;aspect-ratio:1.13;border:0;border-radius:0;background:transparent;box-shadow:none;isolation:isolate;color:#62471e;}
+    .template-christmas .christmas-row .christmas-star {flex-basis:25%;width:25%;aspect-ratio:1.13;border:0;border-radius:0;background:transparent;box-shadow:none;isolation:isolate;color:#62471e;transform:translateY(-10px);}
     .template-christmas .christmas-row .christmas-star::before {inset:0;width:100%;height:100%;background:#d9b45b;clip-path:polygon(50% 0,65% 31%,100% 37%,75% 63%,80% 100%,50% 82%,20% 100%,25% 63%,0 37%,35% 31%);z-index:-2;}
     .template-christmas .christmas-row .christmas-star::after {content:'';position:absolute;inset:5px;background:#fff3c8;clip-path:polygon(50% 0,65% 31%,100% 37%,75% 63%,80% 100%,50% 82%,20% 100%,25% 63%,0 37%,35% 31%);z-index:-1;pointer-events:none;}
     .template-christmas .christmas-row .christmas-star.future,
     .template-christmas .christmas-row .christmas-star.prejoin {background:transparent;}
     .template-christmas .christmas-row .christmas-star.stamped {background:transparent;filter:drop-shadow(0 0 12px #ffcf51);color:#62471e;}
     .template-christmas .christmas-row .christmas-star.stamped::after {background:#ffe381;}
-    .template-christmas .christmas-row .christmas-star.today {outline:none;filter:drop-shadow(0 0 8px #fff1a8);}
+    .template-christmas .christmas-row .christmas-star.today {background:transparent !important;border-color:transparent !important;outline:none;box-shadow:none;filter:drop-shadow(0 0 8px #fff1a8);}
     .template-christmas .christmas-row .christmas-star .day-inline-action {width:65%;}
     .template-christmas .completion.show {background:#f4e3ad;color:#724b24;}
     .template-christmas .christmas-extra {margin-top:12px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;}
@@ -4407,7 +4407,8 @@
         return rows;
       }
       function christmasOrnamentStyle(color,index) {
-        const type=index%5;
+        const spread=[0,2,4,1,3, 1,0,3,2,4, 4,2,0,3,1, 2,3,1,4,0, 0,4,2,1];
+        const type=spread[index%spread.length];
         const fill=[color,color,'#fff1d0','#e5c785','#a73846'][type];
         const ink=type===4?'#fff8e8':contrastText(fill);
         const line=type===1?'#e9c975':color;
@@ -4431,7 +4432,7 @@
         const bow=(x,y,scale)=>`<g transform="translate(${x} ${y}) scale(${scale})"><path d="M0 0 C-19 -19 -30 -13 -25 0 Q-23 12 0 3 Q23 12 25 0 C30 -13 19 -19 0 0 M-4 2 L-15 22 -5 17 0 8 5 17 15 22 4 2" fill="#a72d40" stroke="#772738" stroke-width="1"/><circle r="4" fill="#d65a58"/></g>`;
         const gift=(x,y,w,h,fill)=>`<g transform="translate(${x} ${y})"><rect width="${w}" height="${h}" rx="3" fill="${fill}" stroke="#a9824a"/><path d="M${w/2} 0V${h} M0 ${h*.35}H${w}" stroke="#e9c878" stroke-width="5"/><path d="M${w/2} 0q-18 -15 -17 -5q0 7 17 5q18 -15 17 -5q0 7 -17 5" fill="none" stroke="#d9b466" stroke-width="3"/></g>`;
         const lights=Array.from({length:38},(_,i)=>{const y=88+(i*47)%331, span=Math.min(179,y*.46), x=200+((i*79)%101/50-1)*span;const lit=i<8+Math.floor(count/3)*4;return `<circle cx="${x}" cy="${y}" r="${lit?4:2}" fill="${lit?'#f9d77a':'#94ae81'}" opacity="${lit?.22:.48}"/><circle cx="${x}" cy="${y}" r="${lit?2.1:1.1}" fill="${lit?'#fff2b2':'#c7cf9b'}"/>`;}).join('');
-        return `<svg class="christmas-tree-art" viewBox="0 0 400 500" preserveAspectRatio="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><ellipse cx="200" cy="478" rx="188" ry="15" fill="#fffdf5"/><rect x="182" y="405" width="36" height="69" rx="5" fill="#8e6143"/><path d="M190 421V471M208 432V471" stroke="#b78b61" stroke-width="3"/>${branches}<g fill="none" stroke="#dab76a" stroke-width="3" stroke-dasharray="2 6" stroke-linecap="round"><path d="M131 146Q200 186 269 146M91 244Q200 299 309 244M51 337Q200 402 349 337M22 410Q200 460 378 410"/></g>${lights}${bow(123,151,.62)}${bow(295,259,.72)}${bow(53,370,.75)}${bow(346,405,.65)}${gift(26,448,53,32,'#a83242')}${gift(83,456,44,25,color)}${gift(279,455,42,26,'#d0a95e')}${gift(327,443,52,36,'#a83242')}<g fill="#fff4cc" opacity=".9"><path d="M38 109l3 8 8 3-8 3-3 8-3-8-8-3 8-3z M359 170l3 8 8 3-8 3-3 8-3-8-8-3 8-3z M38 268l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/></g></svg>`;
+        return `<svg class="christmas-tree-art" viewBox="0 0 400 500" preserveAspectRatio="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><ellipse cx="200" cy="478" rx="188" ry="15" fill="#fffdf5"/><rect x="182" y="405" width="36" height="69" rx="5" fill="#8e6143"/><path d="M190 421V471M208 432V471" stroke="#b78b61" stroke-width="3"/>${branches}<g fill="none" stroke="#dab76a" stroke-width="3" stroke-dasharray="2 6" stroke-linecap="round"><path d="M131 146Q200 186 269 146M91 244Q200 299 309 244M51 337Q200 402 349 337M22 410Q200 460 378 410"/></g>${lights}${bow(123,151,.62)}${bow(295,259,.72)}${bow(53,370,.75)}${bow(346,405,.65)}${gift(26,448,53,32,'#a83242')}${gift(83,456,44,25,color)}${gift(279,455,42,26,'#d0a95e')}${gift(327,443,52,36,'#a83242')}<g fill="#fff4cc" opacity=".9"><path d="M38 95l3 8 8 3-8 3-3 8-3-8-8-3 8-3z M359 156l3 8 8 3-8 3-3 8-3-8-8-3 8-3z M38 254l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/></g></svg>`;
       }
       function arrangeChristmasTree(grid) {
         const cells = [...grid.children];
@@ -4511,11 +4512,11 @@
       function launchConfetti() {
         if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
         const festive = currentConfig && currentConfig.template === 'christmas';
-        const colors = festive ? ['#d4af37','#fff4cc','#aa3443','#ffffff',currentConfig.color] : COLORS;
-        for (let i = 0; i < 70; i += 1) {
+        const colors = festive ? ['#d4af37','#fff4cc','#aa3443','#ffffff',currentConfig.color,'#9bcaf0'] : COLORS;
+        for (let i = 0; i < (festive ? 54 : 70); i += 1) {
           const piece = document.createElement('i');
           piece.className = 'confetti-piece' + (festive ? ' christmas-confetti' : '');
-          if (festive) {piece.textContent=['✦','❄','✧','▪'][i%4];piece.style.color=colors[i%colors.length];}
+          if (festive) {piece.textContent=['✦','❄','✧','•'][i%4];piece.style.color=colors[i%colors.length];piece.style.opacity=(.58+Math.random()*.35).toFixed(2);}
           piece.style.left = `${Math.random() * 100}vw`;
           piece.style.setProperty('--c', colors[i % colors.length]);
           piece.style.setProperty('--d', `${2.1 + Math.random() * 2.2}s`);
@@ -5226,7 +5227,7 @@
         c.drawImage(await loadSnapshotImage(artPng),40,350,1000,base-300+100);
         const ornamentImages=await Promise.all(days.map((day,i)=>saved.has(day)?loadSnapshotImage(christmasOrnamentStyle(config.color,i).image):Promise.resolve(null)));
         function ornament(day,x,y,star=false){const stamped=saved.has(day);c.save();c.translate(x,y);c.beginPath();if(star){for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,r=i%2?43:95;c.lineTo(Math.cos(a)*r,Math.sin(a)*r);}c.closePath();}else{c.arc(0,0,58,0,Math.PI*2);}c.fillStyle=star?(stamped?'#ffe381':'#fff3c8'):(stamped?config.color:'#fff5de');c.fill();if(stamped&&!star&&ornamentImages[days.indexOf(day)]){c.save();c.clip();c.drawImage(ornamentImages[days.indexOf(day)],-58,-58,116,116);c.restore();}c.strokeStyle='#d5b46c';c.lineWidth=5;c.stroke();c.fillStyle=stamped&&!star?christmasOrnamentStyle(config.color,days.indexOf(day)).ink:'#644d32';c.font='bold 23px sans-serif';c.fillText(formatDate(day,false),0,-13);if(stamped)drawTiltedStamp(c,icons[day]||config.stamp,0,32,43);c.restore();}
-        ornament(days[days.length-1],540,420,true);let offset=0;rows.forEach((n,i)=>{for(let j=0;j<n;j++)ornament(days[offset++],540+(j-(n-1)/2)*160,420+(rows.length-i)*142);});
+        ornament(days[days.length-1],540,396,true);let offset=0;rows.forEach((n,i)=>{for(let j=0;j<n;j++)ornament(days[offset++],540+(j-(n-1)/2)*160,420+(rows.length-i)*142);});
         for(let i=0;i<extra;i++)ornament(days[offset+i],220+(i%5)*160,base+100+Math.floor(i/5)*142);
         c.fillStyle='#956c30';c.font='bold 30px Georgia,serif';c.fillText('Merry Christmas!',540,h-45);return canvas;
       }
@@ -5516,8 +5517,23 @@
       function christmasConfettiCanvas(canvas,config) {
         const output=document.createElement('canvas');output.width=canvas.width;output.height=canvas.height;
         const ctx=output.getContext('2d');ctx.drawImage(canvas,0,0);ctx.textAlign='center';
-        const palette=['#d4af37','#fff4cc','#a83242','#ffffff',config.color];
-        for(let i=0;i<65;i++){const x=output.width*(i%2?.87+Math.random()*.11:.02+Math.random()*.11),y=Math.random()*output.height;ctx.save();ctx.translate(x,y);ctx.rotate(Math.random()-.5);ctx.fillStyle=palette[i%5];ctx.font=`${14+Math.random()*22}px Georgia,serif`;ctx.fillText(['✦','❄','✧','▪'][i%4],0,0);ctx.restore();}return output;
+        const palette=['#d4af37','#fff4cc','#a83242','#ffffff',config.color,'#9bcaf0'];
+        const symbols=['✦','❄','✧','•'];
+        const amount=42;
+        for(let i=0;i<amount;i++){
+          const edgeBand=i%4;
+          const x=edgeBand===0?output.width*(.03+Math.random()*.16):edgeBand===1?output.width*(.81+Math.random()*.14):output.width*(.05+Math.random()*.90);
+          const y=edgeBand<2?output.height*(.06+Math.random()*.86):output.height*(.03+Math.random()*.18);
+          ctx.save();
+          ctx.translate(x,y);
+          ctx.rotate((Math.random()-.5)*0.9);
+          ctx.globalAlpha=.45+Math.random()*.28;
+          ctx.fillStyle=palette[i%palette.length];
+          ctx.font=`${12+Math.random()*18}px Georgia,serif`;
+          ctx.fillText(symbols[i%symbols.length],0,0);
+          ctx.restore();
+        }
+        return output;
       }
       function addConfettiToCanvas(canvas, config) {
         if(config.template==='christmas') return christmasConfettiCanvas(canvas,config);
