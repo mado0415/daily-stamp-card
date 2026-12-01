@@ -1976,6 +1976,8 @@
     .template-christmas .christmas-row .christmas-star {flex-basis:25%;width:25%;aspect-ratio:1.13;border:0;border-radius:0;background:transparent;box-shadow:none;isolation:isolate;color:#62471e;}
     .template-christmas .christmas-row .christmas-star::before {inset:0;width:100%;height:100%;background:#d9b45b;clip-path:polygon(50% 0,65% 31%,100% 37%,75% 63%,80% 100%,50% 82%,20% 100%,25% 63%,0 37%,35% 31%);z-index:-2;}
     .template-christmas .christmas-row .christmas-star::after {content:'';position:absolute;inset:5px;background:#fff3c8;clip-path:polygon(50% 0,65% 31%,100% 37%,75% 63%,80% 100%,50% 82%,20% 100%,25% 63%,0 37%,35% 31%);z-index:-1;pointer-events:none;}
+    .template-christmas .christmas-row .christmas-star.future,
+    .template-christmas .christmas-row .christmas-star.prejoin {background:transparent;}
     .template-christmas .christmas-row .christmas-star.stamped {background:transparent;filter:drop-shadow(0 0 12px #ffcf51);color:#62471e;}
     .template-christmas .christmas-row .christmas-star.stamped::after {background:#ffe381;}
     .template-christmas .christmas-row .christmas-star.today {outline:none;filter:drop-shadow(0 0 8px #fff1a8);}
@@ -1983,6 +1985,10 @@
     .template-christmas .completion.show {background:#f4e3ad;color:#724b24;}
     .template-christmas .christmas-extra {margin-top:12px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;}
     .christmas-preset {margin-top:8px;display:grid;gap:7px;}
+    .template-christmas .christmas-star.capture-star::before,
+    .template-christmas .christmas-star.capture-star::after {content:none !important;display:none !important;}
+    .template-christmas .christmas-star.capture-star {background-color:transparent !important;filter:none !important;outline:none !important;}
+
   </style>
 </head>
 <body>
@@ -2136,7 +2142,7 @@
       <p class="eyebrow">CARD SETUP</p>
       <h1 id="adminHeading">スタンプカードを作る</h1>
       <p id="adminLead" class="admin-lead">曲名・期間・再生先を設定して、参加者に配る専用URLを作成します。発売日のない通常期用カードも作れます。</p>
-      <p class="build-version">更新版 2026.12.01｜CHRISTMAS ADVENT</p>
+      <p class="build-version">更新版 2026.12.01｜CHRISTMAS ADVENT 画像共有修正</p>
       <p id="adminSyncStatus" class="admin-sync-status" role="status" aria-live="polite"></p>
 
       <section id="workspaceSharePanel" class="workspace-share-panel hidden" aria-label="共同管理ページの共有">
@@ -4583,6 +4589,66 @@
         return canvas;
       }
 
+      // html2canvas cannot reliably paint clip-path or negative-z SVG layers.
+      // Rasterize only those decorative layers, retaining the live DOM layout.
+      async function rasterizeChristmasSvg(markup, width, height) {
+        const url = URL.createObjectURL(new Blob([markup], {type:'image/svg+xml;charset=utf-8'}));
+        try {
+          const image = await loadSnapshotImage(url);
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.ceil(width * 3));
+          canvas.height = Math.max(1, Math.ceil(height * 3));
+          canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+          return canvas.toDataURL('image/png');
+        } finally { URL.revokeObjectURL(url); }
+      }
+
+      function christmasSnowTile(w, h, x, y) {
+        const canvas = document.createElement('canvas');
+        canvas.width = w * 3; canvas.height = h * 3;
+        const ctx = canvas.getContext('2d');
+        ctx.scale(3,3);
+        const gradient = ctx.createRadialGradient(w*x,h*y,2,w*x,h*y,3);
+        gradient.addColorStop(0,'#fff'); gradient.addColorStop(1,'rgba(255,255,255,0)');
+        ctx.fillStyle=gradient; ctx.fillRect(0,0,w,h);
+        return canvas.toDataURL('image/png');
+      }
+
+      async function prepareChristmasCapture(clone) {
+        const tree = clone.querySelector('.christmas-tree-art');
+        const grid = clone.querySelector('.christmas-tree');
+        if (!tree || !grid) throw new Error('ツリーの描画データがありません');
+        const rect = grid.getBoundingClientRect();
+        const svg = tree.cloneNode(true);
+        svg.setAttribute('width', String(rect.width));
+        svg.setAttribute('height', String(rect.height));
+        svg.removeAttribute('class');
+        const treePng = await rasterizeChristmasSvg(new XMLSerializer().serializeToString(svg),rect.width,rect.height);
+        grid.style.backgroundImage = `url("${treePng}")`;
+        grid.style.backgroundSize = '100% 100%';
+        grid.style.backgroundRepeat = 'no-repeat';
+        tree.remove();
+        const star=clone.querySelector('.christmas-star');
+        if(star){
+          const r=star.getBoundingClientRect();
+          const points='50,0 65,31 100,37 75,63 80,100 50,82 20,100 25,63 0,37 35,31';
+          const fill=star.classList.contains('stamped')?'#ffe381':'#fff3c8';
+          const insetX=5/r.width*100, insetY=5/r.height*100;
+          const inner=points.split(' ').map(p=>{const [x,y]=p.split(',').map(Number);return `${insetX+x*(1-2*insetX/100)},${insetY+y*(1-2*insetY/100)}`;}).join(' ');
+          const markup=`<svg xmlns="http://www.w3.org/2000/svg" width="${r.width}" height="${r.height}" viewBox="0 0 100 100" preserveAspectRatio="none"><polygon points="${points}" fill="#d9b45b"/><polygon points="${inner}" fill="${fill}"/></svg>`;
+          const png=await rasterizeChristmasSvg(markup,r.width,r.height);
+          star.classList.add('capture-star');
+          star.style.backgroundImage=`url("${png}")`;
+          star.style.backgroundSize='100% 100%';
+          star.style.backgroundRepeat='no-repeat';
+        }
+        const section=clone.querySelector('.stamp-section');
+        section.style.backgroundImage=`url("${christmasSnowTile(37,43,.15,.15)}"),url("${christmasSnowTile(53,59,.80,.65)}")`;
+        section.style.backgroundSize='37px 43px, 53px 59px';
+        section.style.backgroundRepeat='repeat, repeat';
+        section.style.backgroundColor='#f2ebd9';
+      }
+
       async function buildScreenCanvas() {
         const source = $('participantView');
         const sourceWidth = Math.max(320, Math.round(source.getBoundingClientRect().width));
@@ -4628,6 +4694,11 @@
         document.body.appendChild(sandbox);
         await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
+        if (clone.classList.contains('template-christmas')) {
+          try { await prepareChristmasCapture(clone); }
+          catch (error) { sandbox.remove(); throw error; }
+        }
+
         const width = Math.ceil(clone.getBoundingClientRect().width);
         const height = Math.ceil(clone.scrollHeight);
         const cardRect = clone.getBoundingClientRect();
@@ -4652,7 +4723,7 @@
               scale: 1080 / width,
               width,
               height,
-              windowWidth: width,
+              windowWidth: clone.classList.contains('template-christmas') ? window.innerWidth : width,
               windowHeight: height,
               useCORS: true,
               allowTaint: true,
