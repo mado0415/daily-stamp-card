@@ -1963,7 +1963,7 @@
     .template-christmas .christmas-row .day {flex:0 0 calc((100% - 5 * clamp(3px,1vw,9px))/6);width:calc((100% - 5 * clamp(3px,1vw,9px))/6);aspect-ratio:1;overflow:visible;border:2px solid #d5b46c;border-radius:50%;background:#fff5de;color:#644d32;box-shadow:0 3px 7px #102c2455;padding:2px;gap:0;}
     .template-christmas .christmas-row .day::before {content:'';position:absolute;width:24%;height:8%;top:-7%;left:38%;background:#d5b46c;border-radius:3px 3px 0 0;}
     .template-christmas .christmas-row .day.stamped {background:var(--theme);color:var(--theme-text);border-color:#ffdf89;box-shadow:0 0 13px #ffe0a477;}
-    .template-christmas .christmas-row .day.future {opacity:1;background:#e0e9db;color:#53695c;border-color:#b8aa76;}
+    .template-christmas .christmas-row .day.future:not(.stamped) {opacity:1;background:#e0e9db;color:#53695c;border-color:#b8aa76;}
     .template-christmas .christmas-row .day.prejoin {opacity:.62;}
     .template-christmas .christmas-row .day.today {border-color:#fff;outline:2px solid var(--theme);box-shadow:0 0 12px #fff0b5;}
     .template-christmas .christmas-row .day-tag-slot {height:9px;flex-basis:9px;}
@@ -1976,7 +1976,7 @@
     .template-christmas .christmas-row .christmas-star {flex-basis:25%;width:25%;aspect-ratio:1.13;border:0;border-radius:0;background:transparent;box-shadow:none;isolation:isolate;color:#62471e;transform:translateY(-10px);}
     .template-christmas .christmas-row .christmas-star::before {inset:0;width:100%;height:100%;background:#d9b45b;clip-path:polygon(50% 0,65% 31%,100% 37%,75% 63%,80% 100%,50% 82%,20% 100%,25% 63%,0 37%,35% 31%);z-index:-2;}
     .template-christmas .christmas-row .christmas-star::after {content:'';position:absolute;inset:5px;background:#fff3c8;clip-path:polygon(50% 0,65% 31%,100% 37%,75% 63%,80% 100%,50% 82%,20% 100%,25% 63%,0 37%,35% 31%);z-index:-1;pointer-events:none;}
-    .template-christmas .christmas-row .christmas-star.future,
+    .template-christmas .christmas-row .christmas-star.future:not(.stamped),
     .template-christmas .christmas-row .christmas-star.prejoin {background:transparent;}
     .template-christmas .christmas-row .christmas-star.stamped {background:transparent;filter:drop-shadow(0 0 12px #ffcf51);color:#62471e;}
     .template-christmas .christmas-row .christmas-star.stamped::after {background:#ffe381;}
@@ -1996,10 +1996,11 @@
     .template-christmas .hero h1 {font-family:Georgia,"Yu Mincho",serif;}
     .template-christmas .stamp-section {border-top:1px solid #c7a45f;border-bottom:1px solid #c7a45f;}
     .template-christmas .section-head h2 {font-family:Georgia,serif;color:#795b31;letter-spacing:.06em;}
+    .template-christmas .christmas-row .day.stamped {opacity:1;}
     .template-christmas .christmas-row .day.stamped:not(.christmas-star) {background-color:var(--ornament-fill,var(--theme));color:var(--ornament-ink,var(--theme-text));background-size:100% 100%;background-repeat:no-repeat;}
     .template-christmas .christmas-row .day.stamped .day-stamp {filter:none;opacity:1;}
     .template-christmas .christmas-row .day.stamped:not(.christmas-star) .day-date {text-shadow:0 1px 1px #ffffff30;}
-    .template-christmas .christmas-row .day.future:not(.christmas-star) {background:#f4eddb;color:#68776a;}
+    .template-christmas .christmas-row .day.future:not(.christmas-star):not(.stamped) {background:#f4eddb;color:#68776a;}
     .template-christmas .stage-decoration::before {color:#8a6130;}
     .template-christmas .christmas-row .christmas-star.stamped::after {background:#ffe381;}
     .template-christmas .christmas-tree {padding-bottom:58px !important;}
